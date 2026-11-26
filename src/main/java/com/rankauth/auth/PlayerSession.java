@@ -4,34 +4,36 @@ import org.bukkit.Location;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class PlayerSession {
 
     public final UUID uuid;
     public volatile AuthStage stage;
     public volatile Location safeLocation;
+    /** Where the player stood when they joined; used only if the hub teleport cannot run. */
+    public volatile Location originalLocation;
 
     // Registration flow scratch state
-    public volatile String pendingPasswordHash; // set after first password entry, awaiting confirm
+    public volatile String pendingPasswordHash;
     public volatile String pendingEmail;
 
-    // Timer state
+    // Timer / UI state
     public volatile BukkitTask timeoutTask;
     public volatile BukkitTask bossBarTask;
-    public volatile Object bossBar; // org.bukkit.boss.BossBar, kept as Object to avoid import cycles here
+    public volatile BukkitTask uiTask;
+    public volatile Object bossBar; // org.bukkit.boss.BossBar
     public volatile int secondsRemaining;
 
-    // Anti-fall protection: barrier block placed beneath safeLocation while
-    // unauthenticated, and the original block type there so it can be restored.
+    // Anti-fall barrier placed beneath safeLocation while unauthenticated.
     public volatile Location barrierLocation;
     public volatile org.bukkit.Material barrierPreviousType;
 
-    // Calming ambient music looped in the background until authentication completes.
     public volatile BukkitTask musicTask;
 
-    // Failed login rate limiting
-    public volatile int failedAttempts;
-    public volatile long lockedUntil;
+    /** True while a register/login request is being processed, so commands cannot overlap. */
+    public final AtomicBoolean busy = new AtomicBoolean(false);
+    public volatile long lastNoticeAt;
 
     public PlayerSession(UUID uuid, AuthStage stage) {
         this.uuid = uuid;

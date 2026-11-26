@@ -25,7 +25,7 @@ public final class RegisterCommand implements CommandExecutor {
             return true;
         }
         if (args.length != 2) {
-            player.sendMessage(config.message("register-usage"));
+            player.sendMessage(config.chat("register-usage", com.rankauth.util.Ui.Tone.INFO));
             return true;
         }
         authManager.handleRegisterCommand(player, args[0], args[1]);

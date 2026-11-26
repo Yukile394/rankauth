@@ -12,7 +12,7 @@ import com.rankauth.email.EmailService;
 import com.rankauth.hub.HubIntegration;
 import com.rankauth.listener.PlayerConnectionListener;
 import com.rankauth.listener.RestrictionListener;
-import com.rankauth.security.PasswordUtil;
+import com.rankauth.vault.InventoryVault;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class RankAuthPlugin extends JavaPlugin {
@@ -23,6 +23,7 @@ public final class RankAuthPlugin extends JavaPlugin {
     private SessionManager sessionManager;
     private AuthManager authManager;
     private HubIntegration hubIntegration;
+    private InventoryVault inventoryVault;
 
     @Override
     public void onEnable() {
@@ -41,7 +42,8 @@ public final class RankAuthPlugin extends JavaPlugin {
         this.emailService = new EmailService(this, configManager);
         this.sessionManager = new SessionManager();
         this.hubIntegration = new HubIntegration(this, configManager);
-        this.authManager = new AuthManager(this, configManager, databaseManager, emailService, sessionManager, hubIntegration);
+        this.inventoryVault = new InventoryVault(this);
+        this.authManager = new AuthManager(this, configManager, databaseManager, emailService, sessionManager, hubIntegration, inventoryVault);
 
         getServer().getPluginManager().registerEvents(new PlayerConnectionListener(this, authManager, sessionManager, configManager), this);
         getServer().getPluginManager().registerEvents(new RestrictionListener(sessionManager, configManager), this);
@@ -56,6 +58,9 @@ public final class RankAuthPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (authManager != null) {
+            authManager.shutdown();
+        }
         if (sessionManager != null) {
             sessionManager.cancelAll();
         }

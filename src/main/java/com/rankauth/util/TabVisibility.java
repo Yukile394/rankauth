@@ -4,11 +4,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import java.util.function.Predicate;
+
 /**
  * While a player is unauthenticated they are hidden from every other online
- * player's player-list/entity view, and every other player is hidden from
- * them. This satisfies the "cannot use Tab / player list" requirement without
- * touching chat history or any other plugin's UI.
+ * player (which also removes them from the player list) and every other player
+ * is hidden from them, so their TAB list shows nobody else.
  */
 public final class TabVisibility {
 
@@ -22,9 +23,10 @@ public final class TabVisibility {
         }
     }
 
-    public static void restoreVisibility(Plugin plugin, Player player) {
+    /** Re-shows the player to everyone who is not themselves still restricted (and vice versa). */
+    public static void restoreVisibility(Plugin plugin, Player player, Predicate<Player> stillRestricted) {
         for (Player other : Bukkit.getOnlinePlayers()) {
-            if (other.equals(player)) continue;
+            if (other.equals(player) || stillRestricted.test(other)) continue;
             other.showPlayer(plugin, player);
             player.showPlayer(plugin, other);
         }

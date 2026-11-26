@@ -48,65 +48,79 @@ music:
   # Sesin uzunluğu (saniye) - süre dolunca otomatik yeniden başlar.
   loop-seconds: 185
 
-# İlk girişte (kayıt tamamlanana kadar) oyuncuya gösterilen bilgilendirme ekranı.
-# Renkler: beyaz &#FFFFFF, açık pembe &#FFB6C1, turuncu &#FFA500
-welcome:
-  lines:
-    - ""
-    - "&#FFA500         SILVERA SUNUCUSUNA HOŞ GELDİN"
-    - ""
-    - "&#FFFFFFBuraya ilk defa geliyorsun, önce hesabını oluşturman gerekiyor."
-    - "&#FFB6C1- &#FFFFFF/register <şifre> <email> yaz."
-    - ""
-    - "&#FFA500Kayıt tamamlanana kadar hareket edemez ve düşemezsin,"
-    - "&#FFA500altında görünmez bir koruma bloğu var."
-    - ""
+# Kayıt/giriş ekranı. {player} oyuncunun adıyla değişir.
+# Renkler ve geçişler koddan uygulanır; buraya renk kodu yazmana gerek yok.
+# Title: başlık + son iki satır alt başlık olarak, tüm satırlar sohbette de gösterilir.
+# İşlem tamamlanana kadar title ekranda kalır (iki saniyede bir yenilenir).
+screens:
+  register:
+    title: "Hoş geldin, {player}!"
+    lines:
+      - "Sunucuya kayıt olmak için:"
+      - "\"/register <şifre> <email>\""
+  login:
+    title: "Tekrar hoş geldin, {player}!"
+    lines:
+      - "Giriş yapmak için:"
+      - "\"/login <şifre>\""
 
-# Kayıt/giriş beklerken oyuncuya gösterilen title/subtitle ekranı (fotoğraftaki
-# kilit ekranına benzer). {hak} = kilitlenmeden önce kalan giriş denemesi sayısı.
+# Ekranın altında (action bar) sürekli görünen yazı.
+# {hak} = kalan deneme hakkı, {min} = en az şifre uzunluğu
+actionbar:
+  register: "Şifren en az {min} karakter olmalı"
+  login: "Kalan deneme hakkın: {hak}"
+
 titles:
-  auth-main: "&#FFB6C1Silvera"
-  login-subtitle: "&#FFFFFFGiriş yapmak için &#FFB6C1/login <şifre>&#FFFFFF komutunu kullan. &#FF5555{hak} hakkın kaldı!"
-  register-subtitle: "&#FFFFFFKayıt olmak için &#FFB6C1/register <şifre> <email>&#FFFFFF komutunu kullan."
-  # Kayıt/giriş başarılı olduğunda hub'a atılmadan hemen önce gösterilen title.
-  success: "&#90EE90Başarıyla giriş yaptın"
+  # Kayıt/giriş başarılı olduğunda lobiye aktarılmadan hemen önce gösterilir.
+  success: "Başarıyla giriş yaptın"
 
-# Kayıt/giriş başarılı olduğunda çalan ses.
 sounds:
   success: "minecraft:entity.player.levelup"
 
 hub:
-  command: "hub"
+  # Hub eklentisinin adı (plugins klasöründeki plugin.yml 'name' değeri). İlk bulunan kullanılır.
+  plugin-names:
+    - "HubThat"
+    - "HubShat"
+  # Konsoldan çalıştırılan komut. {player} oyuncu adıyla değişir.
+  # Hub eklentinin konsoldan beklediği biçimi buraya yaz (ör. "hub {player}").
+  console-command: "hub {player}"
 
 op-security:
   enabled: true
   behind-proxy: false
 
+# Not: Artık hiçbir oturum girişi atlatmaz. Sunucudan her çıkıp girişte Login/Register istenir.
+# duration yalnızca veritabanındaki son-giriş kaydı için tutulur.
 session:
-  enabled: true
-  # Saniye cinsinden. 10800 = 3 saat.
   duration: 10800
 
-# Renk paleti: beyaz &#FFFFFF (normal metin), açık pembe &#FFB6C1 (vurgu/uyarı),
-# turuncu &#FFA500 (hata/dikkat).
+# Sohbet mesajları. Düz metin yaz; renk geçişleri ve gölge kodda uygulanır.
 messages:
-  prefix: "&#FFA500Silvera"
-  register-prompt: "&#FFFFFFKayıt olmak için: &#FFB6C1/register <şifre> <email>"
-  login-prompt: "&#FFFFFFGiriş yapmak için: &#FFB6C1/login <şifre>"
-  register-success: "&#FFB6C1Kayıt başarıyla tamamlandı!"
-  register-failed: "&#FFA500Kayıt tamamlanamadı, lütfen tekrar deneyin."
-  op-check-failed: "&#FFA500Güvenlik kontrolü başarısız oldu, tekrar deneyin."
-  register-usage: "&#FFFFFFKullanım: &#FFB6C1/register <şifre> <email>"
-  login-usage: "&#FFFFFFKullanım: &#FFB6C1/login <şifre>"
-  weak-password: "&#FFB6C1Şifreniz çok düşük, en az 8 karakter olmalı."
-  password-mismatch: "&#FFB6C1Şifreler eşleşmiyor."
-  wrong-password: "&#FFB6C1Şifre yanlış."
-  need-login: "&#FFB6C1Önce giriş yapmanız gerekiyor."
-  need-register: "&#FFB6C1Önce kayıt işlemini tamamlamanız gerekiyor."
-  op-ip-locked: "&#FFA500Bu OP hesabına kayıtlı IP adresinden giriş yapmanız gerekiyor."
-  registration-timeout: "&#FFA500Kayıt süresi doldu. Sunucudan çıkarılıyorsunuz."
-  rate-limited: "&#FFA500Çok fazla yanlış deneme. Lütfen biraz sonra tekrar deneyin."
-  duplicate-connection: "&#FFA500Bu kullanıcı adı şu anda sunucuda kullanımda."
-  email-taken: "&#FFA500Bu e-posta adresi başka bir hesap tarafından kullanılıyor."
-  login-locked-kick: "&#FF55553 kez hatalı şifre girdiniz.\n&#FFFFFF5 dakika boyunca giriş yapamayacaksınız."
-  login-locked: "&#FF5555Çok fazla hatalı giriş denemesi yaptınız.\n&#FFFFFF{saniye} saniye sonra tekrar deneyebilirsiniz."
+  prefix: "Silvera"
+  checking: "Hesabın kontrol ediliyor, birkaç saniye bekle."
+  register-success: "Kayıt tamamlandı. Lobiye aktarılıyorsun."
+  login-success: "Giriş yapıldı. Lobiye aktarılıyorsun."
+  register-failed: "Kayıt tamamlanamadı. Lütfen tekrar dene."
+  system-error: "Bir sorun oluştu. Lütfen biraz sonra tekrar bağlan."
+  try-again: "İşlem tamamlanamadı, tekrar dene."
+  op-check-failed: "Güvenlik kontrolü tamamlanamadı, tekrar dene."
+  register-usage: "Kullanım: /register <şifre> <email>"
+  login-usage: "Kullanım: /login <şifre>"
+  weak-password: "Şifre en az {min} karakter olmalı."
+  wrong-password: "Şifre yanlış."
+  need-login: "Önce giriş yapmalısın: /login <şifre>"
+  need-register: "Önce kayıt olmalısın: /register <şifre> <email>"
+  already-registered: "Bu hesap zaten kayıtlı. Giriş için /login <şifre> yaz."
+  already-logged-in: "Zaten giriş yaptın."
+  op-ip-locked: "Bu OP hesabına yalnızca kayıtlı IP adresinden giriş yapılabilir."
+  registration-timeout: "Süre doldu, sunucudan çıkarıldın.\nTekrar bağlanıp işlemi baştan yapabilirsin."
+  duplicate-connection: "Bu kullanıcı adı şu anda sunucuda kullanımda."
+  email-taken: "Bu e-posta adresi başka bir hesaba ait."
+  # {hak} = kalan deneme hakkı
+  wrong-password-kick: "Şifre yanlış.\nKalan deneme hakkın: {hak}"
+  # {deneme} = art arda hatalı deneme sayısı, {sure} = bekleme süresi
+  login-locked-kick: "{deneme} kez hatalı şifre girdin.\n{sure} boyunca giriş yapamayacaksın."
+  login-locked: "Çok fazla hatalı şifre girdin.\n{sure} sonra tekrar deneyebilirsin."
+  # {sure} = kalan süre (d:ss)
+  bossbar: "Kalan süre: {sure}"

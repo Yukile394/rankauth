@@ -19,10 +19,12 @@ public final class AuthTimer {
         return Bukkit.createBossBar(title, BarColor.RED, BarStyle.SOLID);
     }
 
+    /** labelTemplate may contain {sure}, replaced with m:ss. */
     public static BukkitTask start(JavaPlugin plugin, Player player, BossBar bar, int totalSeconds,
-                                    Consumer<Integer> onTick, Runnable onExpire) {
+                                    String labelTemplate, Consumer<Integer> onTick, Runnable onExpire) {
         bar.addPlayer(player);
         bar.setProgress(1.0);
+        final int total = Math.max(1, totalSeconds);
         final int[] remaining = {totalSeconds};
         final BukkitTask[] taskHolder = new BukkitTask[1];
         taskHolder[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -32,10 +34,9 @@ public final class AuthTimer {
                 return;
             }
             int secondsLeft = remaining[0];
-            int minutes = secondsLeft / 60;
-            int secs = secondsLeft % 60;
-            bar.setTitle(String.format("Kayıt işlemini tamamlayın. Kalan süre: %d:%02d", minutes, secs));
-            bar.setProgress(Math.max(0.0, Math.min(1.0, (double) secondsLeft / totalSeconds)));
+            String time = String.format("%d:%02d", secondsLeft / 60, secondsLeft % 60);
+            bar.setTitle(labelTemplate.replace("{sure}", time));
+            bar.setProgress(Math.max(0.0, Math.min(1.0, (double) secondsLeft / total)));
             onTick.accept(secondsLeft);
             if (secondsLeft <= 0) {
                 bar.removeAll();

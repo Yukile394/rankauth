@@ -1,5 +1,7 @@
 package com.rankauth.config;
 
+import com.rankauth.util.Ui;
+import net.kyori.adventure.text.Component;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -51,11 +53,11 @@ public final class ConfigManager {
     }
 
     public int maxFailedLoginAttempts() {
-        return cfg().getInt("auth.max-failed-login-attempts", 5);
+        return cfg().getInt("auth.max-failed-login-attempts", 3);
     }
 
     public int failedLoginLockoutSeconds() {
-        return cfg().getInt("auth.failed-login-lockout-seconds", 60);
+        return cfg().getInt("auth.failed-login-lockout-seconds", 300);
     }
 
     // ---- verification ----
@@ -142,8 +144,15 @@ public final class ConfigManager {
     }
 
     // ---- hub ----
-    public String hubCommand() {
-        return cfg().getString("hub.command", "hub");
+    /** Command run from the console; {player} is replaced with the player's name. */
+    public String hubConsoleCommand() {
+        return cfg().getString("hub.console-command", "hub {player}");
+    }
+
+    /** Plugin names that count as the hub provider; the first enabled one is used. */
+    public java.util.List<String> hubPluginNames() {
+        java.util.List<String> names = cfg().getStringList("hub.plugin-names");
+        return names.isEmpty() ? java.util.List.of("HubThat", "HubShat") : names;
     }
 
     // ---- op-security ----
@@ -174,34 +183,52 @@ public final class ConfigManager {
         return com.rankauth.util.ColorUtil.translate(raw);
     }
 
-    // ---- welcome / info screen (shown on first join, while unregistered) ----
-    public java.util.List<String> welcomeLines() {
-        java.util.List<String> raw = cfg().getStringList("welcome.lines");
-        java.util.List<String> translated = new java.util.ArrayList<>();
-        for (String line : raw) {
-            translated.add(com.rankauth.util.ColorUtil.translate(line));
+    /** Message text with colour codes stripped (styling is applied by Ui). */
+    public String plain(String key) {
+        return Ui.strip(cfg().getString("messages." + key, key));
+    }
+
+    public String prefixPlain() {
+        return Ui.strip(cfg().getString("messages.prefix", "Silvera"));
+    }
+
+    /** One styled chat line with the plugin prefix. kv = alternating placeholder name / value. */
+    public Component chat(String key, Ui.Tone tone, String... kv) {
+        return Ui.chat(prefixPlain(), Ui.fill(plain(key), kv), tone);
+    }
+
+    /** Styled disconnect screen. */
+    public Component kick(String key, Ui.Tone tone, String... kv) {
+        return Ui.kickScreen(prefixPlain(), Ui.fill(plain(key), kv), tone);
+    }
+
+    // ---- auth screens (chat lines, title, action bar) ----
+    public String screenTitle(boolean register) {
+        return Ui.strip(cfg().getString("screens." + (register ? "register" : "login") + ".title",
+                register ? "Hoş geldin, {player}!" : "Tekrar hoş geldin, {player}!"));
+    }
+
+    public java.util.List<String> screenLines(boolean register) {
+        java.util.List<String> raw = cfg().getStringList("screens." + (register ? "register" : "login") + ".lines");
+        if (raw.isEmpty()) {
+            raw = register
+                    ? java.util.List.of("Sunucuya kayıt olmak için:", "\"/register <şifre> <email>\"")
+                    : java.util.List.of("Giriş yapmak için:", "\"/login <şifre>\"");
         }
-        return translated;
+        java.util.List<String> clean = new java.util.ArrayList<>();
+        for (String line : raw) {
+            clean.add(Ui.strip(line));
+        }
+        return clean;
     }
 
-    // ---- login/register titles (shown on the auth screen) ----
-    public String titleMainRaw() {
-        return cfg().getString("titles.auth-main", "&#FFB6C1Silvera");
+    public String actionBar(boolean register) {
+        return Ui.strip(cfg().getString("actionbar." + (register ? "register" : "login"),
+                register ? "Şifren en az {min} karakter olmalı" : "Kalan deneme hakkın: {hak}"));
     }
 
-    public String loginSubtitleRaw(int attemptsLeft) {
-        String raw = cfg().getString("titles.login-subtitle",
-                "&#FFFFFFGiriş yapmak için &#FFB6C1/login <şifre>&#FFFFFF komutunu kullan. &#FF5555{hak} hakkın kaldı!");
-        return raw.replace("{hak}", String.valueOf(attemptsLeft));
-    }
-
-    public String registerSubtitleRaw() {
-        return cfg().getString("titles.register-subtitle",
-                "&#FFFFFFKayıt olmak için &#FFB6C1/register <şifre> <email>&#FFFFFF komutunu kullan.");
-    }
-
-    public String successTitleRaw() {
-        return cfg().getString("titles.success", "&#90EE90Başarıyla giriş yaptın");
+    public String successTitle() {
+        return Ui.strip(cfg().getString("titles.success", "Başarıyla giriş yaptın"));
     }
 
     // ---- sounds ----

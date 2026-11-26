@@ -1,8 +1,10 @@
 package com.rankauth.listener;
 
 import com.rankauth.auth.AuthManager;
+import com.rankauth.auth.PlayerSession;
 import com.rankauth.auth.SessionManager;
 import com.rankauth.config.ConfigManager;
+import com.rankauth.util.Ui;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -28,23 +30,18 @@ public final class PlayerConnectionListener implements Listener {
     }
 
     /**
-     * Rejects a second connection under the same (case-insensitive) username while
-     * one is already active. Runs synchronously before the join completes, so the
-     * existing connection is never touched — only the incoming duplicate is denied.
-     * Checked by UUID first (the authoritative identity), then by name as a
-     * defense-in-depth fallback for offline-mode-style name collisions.
+     * Refuses a connection while the account is locked out after repeated wrong
+     * passwords, and refuses a second connection under a name/UUID that is
+     * already online (the existing connection is never touched).
      */
     @EventHandler(priority = EventPriority.HIGH)
     public void onLogin(PlayerLoginEvent event) {
         Player incoming = event.getPlayer();
 
-        // 3 hatalı /login denemesinden sonra uygulanan 5 dakikalık giriş kilidi —
-        // oyuncu sunucudan atılmış olsa bile süre dolana kadar tekrar giremez.
         if (authManager.isLoginLocked(incoming.getUniqueId())) {
             long remaining = authManager.getLoginLockRemainingSeconds(incoming.getUniqueId());
-            String msg = config.message("login-locked").replace("{saniye}", String.valueOf(remaining));
             event.disallow(PlayerLoginEvent.Result.KICK_OTHER,
-                    com.rankauth.util.ColorUtil.component("[" + config.messagePrefix() + "] " + msg));
+                    config.kick("login-locked", Ui.Tone.ERROR, "sure", AuthManager.formatDuration(remaining)));
             return;
         }
 
@@ -53,39 +50,40 @@ public final class PlayerConnectionListener implements Listener {
             boolean sameName = online.getName().equalsIgnoreCase(incoming.getName());
             if (sameUuid || sameName) {
                 event.disallow(PlayerLoginEvent.Result.KICK_OTHER,
-                        com.rankauth.util.ColorUtil.component(
-                                "[" + config.messagePrefix() + "] " + config.message("duplicate-connection")));
+                        config.kick("duplicate-connection", Ui.Tone.ERROR));
                 return;
             }
         }
     }
 
-    /**
-     * Suppresses join messages/broadcasts from other plugins (e.g. "Player joined
-     * the server", vanilla/other-plugin welcome text) so only RankAuth's own
-     * messages appear in chat. Runs at HIGHEST so it overrides whatever message
-     * earlier-priority listeners (NORMAL/HIGH) may have set.
-     */
+    /** Join broadcasts are suppressed so only this plugin's messages reach the chat. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onJoinMessage(PlayerJoinEvent event) {
-        event.setJoinMessage(null);
+        event.joinMessage(null);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    /**
+     * LOWEST, synchronous: the session, inventory vault and visibility restrictions
+     * are applied in the join event itself, before any other plugin's join handler.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-        // Delay one tick so the player is fully placed in the world before we
-        // teleport/query, avoiding races with other plugins on join.
-        Bukkit.getScheduler().runTask(plugin, () -> authManager.beginAuthFlow(player));
+        authManager.beginAuthFlow(event.getPlayer());
     }
 
-    @EventHandler
+    /** A restricted player leaving (kick, timeout, disconnect) is not announced. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onQuitMessage(PlayerQuitEvent event) {
+        PlayerSession session = sessions.get(event.getPlayer().getUniqueId());
+        if (session != null && session.isRestricted()) {
+            event.quitMessage(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
-        // Registration/login state is transient — cancel timers/bossbars, but the
-        // persisted account row (including the short-lived trusted session fields
-        // written at login) is untouched. Whether a returning player must /login
-        // again is decided entirely by AuthManager#beginAuthFlow on next join.
-        // Also clears any leftover anti-fall barrier block from the auth cage.
+        // Returns the vaulted items before the server saves player data, removes the
+        // barrier block and the session with its tasks.
         authManager.handleQuit(event.getPlayer());
         sessions.remove(event.getPlayer().getUniqueId());
     }

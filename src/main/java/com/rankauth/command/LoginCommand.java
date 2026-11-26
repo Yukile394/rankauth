@@ -24,7 +24,7 @@ public final class LoginCommand implements CommandExecutor {
             return true;
         }
         if (args.length != 1) {
-            player.sendMessage(config.message("login-usage"));
+            player.sendMessage(config.chat("login-usage", com.rankauth.util.Ui.Tone.INFO));
             return true;
         }
         authManager.handleLoginCommand(player, args[0]);

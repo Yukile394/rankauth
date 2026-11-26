@@ -1,7 +1,6 @@
 package com.rankauth.auth;
 
 import org.bukkit.boss.BossBar;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.Map;
 import java.util.UUID;
@@ -24,6 +23,11 @@ public final class SessionManager {
         return s != null && s.stage == AuthStage.AUTHENTICATED;
     }
 
+    public boolean isRestricted(UUID uuid) {
+        PlayerSession s = sessions.get(uuid);
+        return s != null && s.isRestricted();
+    }
+
     public void remove(UUID uuid) {
         PlayerSession s = sessions.remove(uuid);
         if (s != null) {
@@ -39,6 +43,10 @@ public final class SessionManager {
         if (session.bossBarTask != null) {
             session.bossBarTask.cancel();
             session.bossBarTask = null;
+        }
+        if (session.uiTask != null) {
+            session.uiTask.cancel();
+            session.uiTask = null;
         }
         if (session.bossBar instanceof BossBar bossBar) {
             bossBar.removeAll();
