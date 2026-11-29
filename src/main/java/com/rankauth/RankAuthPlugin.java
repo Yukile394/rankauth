@@ -10,6 +10,7 @@ import com.rankauth.config.ConfigManager;
 import com.rankauth.database.DatabaseManager;
 import com.rankauth.email.EmailService;
 import com.rankauth.hub.HubIntegration;
+import com.rankauth.listener.ElytraProtectionListener;
 import com.rankauth.listener.PlayerConnectionListener;
 import com.rankauth.listener.RestrictionListener;
 import com.rankauth.vault.InventoryVault;
@@ -47,6 +48,7 @@ public final class RankAuthPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new PlayerConnectionListener(this, authManager, sessionManager, configManager), this);
         getServer().getPluginManager().registerEvents(new RestrictionListener(sessionManager, configManager), this);
+        getServer().getPluginManager().registerEvents(new ElytraProtectionListener(), this);
 
         getCommand("register").setExecutor(new RegisterCommand(authManager, configManager));
         getCommand("login").setExecutor(new LoginCommand(authManager, configManager));
