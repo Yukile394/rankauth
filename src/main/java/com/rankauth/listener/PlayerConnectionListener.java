@@ -82,8 +82,8 @@ public final class PlayerConnectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
-        // Returns the vaulted items before the server saves player data, removes the
-        // barrier block and the session with its tasks.
+        // Returns the vaulted items before the server saves player data and removes
+        // the session with its tasks.
         authManager.handleQuit(event.getPlayer());
         sessions.remove(event.getPlayer().getUniqueId());
     }

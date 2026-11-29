@@ -97,6 +97,8 @@ public final class RestrictionListener implements Listener {
             safe.setYaw(to.getYaw());
             safe.setPitch(to.getPitch());
             event.setTo(safe);
+            // No platform under the player any more, so never let fall distance build up while held in place.
+            player.setFallDistance(0f);
         }
     }
 
