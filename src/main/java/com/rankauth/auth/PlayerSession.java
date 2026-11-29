@@ -25,10 +25,6 @@ public final class PlayerSession {
     public volatile Object bossBar; // org.bukkit.boss.BossBar
     public volatile int secondsRemaining;
 
-    // Anti-fall barrier placed beneath safeLocation while unauthenticated.
-    public volatile Location barrierLocation;
-    public volatile org.bukkit.Material barrierPreviousType;
-
     public volatile BukkitTask musicTask;
 
     /** True while a register/login request is being processed, so commands cannot overlap. */

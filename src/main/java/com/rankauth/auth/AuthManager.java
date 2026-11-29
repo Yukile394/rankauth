@@ -16,7 +16,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
@@ -135,7 +134,6 @@ public final class AuthManager {
             plugin.getLogger().warning("Auth platform teleport was refused for " + player.getName()
                     + "; movement is still clamped.");
         }
-        placeBarrier(session, safeLoc);
         startAmbientMusic(player, session);
 
         boolean register = accountOpt.isEmpty();
@@ -215,23 +213,7 @@ public final class AuthManager {
         }
     }
 
-    // ------------------------------------------------------------------ barrier / music / timer
-
-    private void placeBarrier(PlayerSession session, Location safeLoc) {
-        org.bukkit.block.Block block = safeLoc.clone().subtract(0, 1, 0).getBlock();
-        session.barrierLocation = block.getLocation();
-        session.barrierPreviousType = block.getType();
-        block.setType(Material.BARRIER, false);
-    }
-
-    private void releaseBarrier(PlayerSession session) {
-        if (session.barrierLocation != null) {
-            Material previous = session.barrierPreviousType != null ? session.barrierPreviousType : Material.AIR;
-            session.barrierLocation.getBlock().setType(previous, false);
-            session.barrierLocation = null;
-            session.barrierPreviousType = null;
-        }
-    }
+    // ------------------------------------------------------------------ music / timer
 
     private void startAmbientMusic(Player player, PlayerSession session) {
         if (!config.musicEnabled()) return;
@@ -482,7 +464,7 @@ public final class AuthManager {
         UUID uuid = player.getUniqueId();
         sessions.cancelTasks(session);
         stopAmbientMusic(player, session);
-        releaseBarrier(session);
+        player.setFallDistance(0f);
         failedAttempts.remove(uuid);
         loginLockouts.remove(uuid);
         session.stage = AuthStage.AUTHENTICATED;
@@ -516,19 +498,14 @@ public final class AuthManager {
 
     /** Cleans up everything a restricted player leaves behind and returns their items. */
     public void handleQuit(Player player) {
-        PlayerSession session = sessions.get(player.getUniqueId());
-        if (session != null && session.isRestricted()) {
-            releaseBarrier(session);
-        }
         vault.restore(player);
     }
 
-    /** Server stop / plugin disable: give items back and remove barriers before sessions are dropped. */
+    /** Server stop / plugin disable: give items back before sessions are dropped. */
     public void shutdown() {
         for (Player player : Bukkit.getOnlinePlayers()) {
             PlayerSession session = sessions.get(player.getUniqueId());
             if (session != null && session.isRestricted()) {
-                releaseBarrier(session);
                 player.clearTitle();
                 player.sendActionBar(Component.empty());
             }
