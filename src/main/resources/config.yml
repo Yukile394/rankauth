@@ -95,6 +95,43 @@ op-security:
 session:
   duration: 10800
 
+# Yazıların gölgesi. true: renkli özel gölge (1.21.4+ istemci/sunucu), false: vanilla gölge.
+style:
+  text-shadow: true
+
+# Aynı IP'den en fazla kaç hesap kullanılabilir. Limite takılan yeni hesap atılır.
+account-limit:
+  enabled: true
+  max-per-ip: 3
+  # Bu kadar gün içinde o IP'yi kullanan hesaplar sayılır (0 = süresiz).
+  lookback-days: 90
+
+# VPN / proxy / Tor engeli. Hesap limitini VPN ile atlatmayı da keser.
+# Ücretsiz ip-api.com dakikada 45 sorgu verir; sonuçlar önbelleğe alınır.
+# Servis cevap vermezse oyuncu içeri alınır (kimse yüzünden sunucu kilitlenmez).
+vpn-check:
+  enabled: true
+  provider-url: "http://ip-api.com/json/{ip}?fields=status,proxy,hosting"
+  # Anahtar gereken servisler için {key} yerine geçer (RANKAUTH_VPN_KEY ortam değişkeni de olur).
+  api-key: ""
+  # true: veri merkezi/hosting IP'lerini de VPN sayar (çoğu VPN buradan çıkar).
+  block-hosting: true
+  timeout-ms: 3000
+  cache-minutes: 60
+
+# VPN kontrolünden ve hesap limitinden muaf tutulacaklar.
+access-exempt:
+  names: []
+  ips: []
+
+# OP'lara (veya rankauth.alerts yetkisi olanlara) giden uyarılar:
+# IP banlı giriş denemesi, VPN, yan hesap. Sadece giriş yapmış yetkililere gider.
+alerts:
+  enabled: true
+  show-ip: true
+  # Limite takılmasa bile aynı IP'de başka hesabı olan biri girerse haber ver.
+  notify-alt-join: true
+
 # Sohbet mesajları. Düz metin yaz; renk geçişleri ve gölge kodda uygulanır.
 messages:
   prefix: "Silvera"
@@ -122,5 +159,14 @@ messages:
   # {deneme} = art arda hatalı deneme sayısı, {sure} = bekleme süresi
   login-locked-kick: "{deneme} kez hatalı şifre girdin.\n{sure} boyunca giriş yapamayacaksın."
   login-locked: "Çok fazla hatalı şifre girdin.\n{sure} sonra tekrar deneyebilirsin."
+  # {limit} = izin verilen hesap sayısı
+  kick-alt-limit: "Bu bağlantıdan en fazla {limit} hesapla girilebilir.\nBaşka bir hesapla giriş yaptığın için atıldın."
+  kick-vpn: "VPN veya proxy ile sunucuya girilemez.\nBağlantını kapatıp tekrar dene."
+  # Yetkililere giden uyarılar. {oyuncu} {ipbilgi} {hesaplar}
+  alert-prefix: "Silvera Güvenlik"
+  alert-ip-banned: "{oyuncu} IP banlı olmasına rağmen sunucuya girmeye çalıştı.{ipbilgi}"
+  alert-vpn: "{oyuncu} VPN/proxy ile girmeye çalıştı, sunucudan atıldı.{ipbilgi}"
+  alert-alt-limit: "{oyuncu} hesap limitine takıldı ve atıldı. Aynı IP'deki hesaplar: {hesaplar}"
+  alert-alt-join: "{oyuncu} yan hesapla giriş yapıyor. Aynı IP'deki diğer hesaplar: {hesaplar}"
   # {sure} = kalan süre (d:ss)
   bossbar: "Kalan süre: {sure}"

@@ -178,14 +178,29 @@ public final class ConfigManager {
     }
 
     // ---- messages ----
+    /** Used when an older config.yml does not have a newer message yet. */
+    private static final java.util.Map<String, String> MESSAGE_FALLBACKS = java.util.Map.of(
+            "alert-prefix", "Silvera Güvenlik",
+            "alert-ip-banned", "{oyuncu} IP banlı olmasına rağmen sunucuya girmeye çalıştı.{ipbilgi}",
+            "alert-vpn", "{oyuncu} VPN/proxy ile girmeye çalıştı, sunucudan atıldı.{ipbilgi}",
+            "alert-alt-limit", "{oyuncu} hesap limitine takıldı ve atıldı. Aynı IP'deki hesaplar: {hesaplar}",
+            "alert-alt-join", "{oyuncu} yan hesapla giriş yapıyor. Aynı IP'deki diğer hesaplar: {hesaplar}",
+            "kick-vpn", "VPN veya proxy ile sunucuya girilemez.\nBağlantını kapatıp tekrar dene.",
+            "kick-alt-limit", "Bu bağlantıdan en fazla {limit} hesapla girilebilir.\nBaşka bir hesapla giriş yapmaya çalıştığın için atıldın."
+    );
+
+    private String rawMessage(String key) {
+        return cfg().getString("messages." + key, MESSAGE_FALLBACKS.getOrDefault(key, key));
+    }
+
     public String message(String key) {
-        String raw = cfg().getString("messages." + key, key);
+        String raw = rawMessage(key);
         return com.rankauth.util.ColorUtil.translate(raw);
     }
 
     /** Message text with colour codes stripped (styling is applied by Ui). */
     public String plain(String key) {
-        return Ui.strip(cfg().getString("messages." + key, key));
+        return Ui.strip(rawMessage(key));
     }
 
     public String prefixPlain() {
@@ -195,6 +210,11 @@ public final class ConfigManager {
     /** One styled chat line with the plugin prefix. kv = alternating placeholder name / value. */
     public Component chat(String key, Ui.Tone tone, String... kv) {
         return Ui.chat(prefixPlain(), Ui.fill(plain(key), kv), tone);
+    }
+
+    /** Staff alert line with the alert prefix (e.g. "Silvera Güvenlik"). */
+    public Component alertChat(String key, Ui.Tone tone, String... kv) {
+        return Ui.chat(Ui.strip(rawMessage("alert-prefix")), Ui.fill(plain(key), kv), tone);
     }
 
     /** Styled disconnect screen. */
@@ -255,5 +275,76 @@ public final class ConfigManager {
 
     public int musicLoopSeconds() {
         return cfg().getInt("music.loop-seconds", 185);
+    }
+
+    // ---- style ----
+    public boolean textShadow() {
+        return cfg().getBoolean("style.text-shadow", true);
+    }
+
+    // ---- account limit ----
+    public boolean accountLimitEnabled() {
+        return cfg().getBoolean("account-limit.enabled", true);
+    }
+
+    public int accountLimitMax() {
+        return Math.max(1, cfg().getInt("account-limit.max-per-ip", 3));
+    }
+
+    public int accountLimitLookbackDays() {
+        return cfg().getInt("account-limit.lookback-days", 90);
+    }
+
+    // ---- vpn check ----
+    public boolean vpnCheckEnabled() {
+        return cfg().getBoolean("vpn-check.enabled", true);
+    }
+
+    public String vpnProviderUrl() {
+        return cfg().getString("vpn-check.provider-url", "http://ip-api.com/json/{ip}?fields=status,proxy,hosting");
+    }
+
+    public String vpnApiKey() {
+        String env = System.getenv("RANKAUTH_VPN_KEY");
+        if (env != null && !env.isEmpty()) return env;
+        return cfg().getString("vpn-check.api-key", "");
+    }
+
+    public boolean vpnBlockHosting() {
+        return cfg().getBoolean("vpn-check.block-hosting", true);
+    }
+
+    public int vpnTimeoutMillis() {
+        return cfg().getInt("vpn-check.timeout-ms", 3000);
+    }
+
+    public int vpnCacheMinutes() {
+        return cfg().getInt("vpn-check.cache-minutes", 60);
+    }
+
+    // ---- exemptions (apply to VPN check and account limit) ----
+    public java.util.Set<String> accessExemptNames() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String n : cfg().getStringList("access-exempt.names")) out.add(n.toLowerCase(java.util.Locale.ROOT).trim());
+        return out;
+    }
+
+    public java.util.Set<String> accessExemptIps() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String ip : cfg().getStringList("access-exempt.ips")) out.add(ip.trim());
+        return out;
+    }
+
+    // ---- staff alerts ----
+    public boolean alertsEnabled() {
+        return cfg().getBoolean("alerts.enabled", true);
+    }
+
+    public boolean alertsShowIp() {
+        return cfg().getBoolean("alerts.show-ip", true);
+    }
+
+    public boolean alertsNotifyAltJoin() {
+        return cfg().getBoolean("alerts.notify-alt-join", true);
     }
 }

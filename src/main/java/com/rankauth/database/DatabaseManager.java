@@ -88,6 +88,14 @@ public final class DatabaseManager {
                     "created_at BIGINT NOT NULL," +
                     "updated_at BIGINT NOT NULL" +
                     ")");
+
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS ip_history (" +
+                    "uuid VARCHAR(36) NOT NULL," +
+                    "ip VARCHAR(64) NOT NULL," +
+                    "last_seen BIGINT NOT NULL," +
+                    "PRIMARY KEY (uuid, ip)" +
+                    ")");
+            createIndexIfMissing(st, "idx_ip_history_ip", "ip_history(ip)");
         }
 
         plugin.getLogger().info("Database initialized (" + config.databaseType() + ").");
@@ -99,6 +107,15 @@ public final class DatabaseManager {
             st.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
         } catch (SQLException ignored) {
             // Column already present — expected on any non-first startup.
+        }
+    }
+
+    /** CREATE INDEX without IF NOT EXISTS (not portable to MySQL); a duplicate index error is ignored. */
+    private void createIndexIfMissing(Statement st, String name, String target) {
+        try {
+            st.executeUpdate("CREATE INDEX " + name + " ON " + target);
+        } catch (SQLException ignored) {
+            // Index already present.
         }
     }
 
@@ -223,6 +240,50 @@ public final class DatabaseManager {
                 ps.executeUpdate();
             }
             return null;
+        });
+    }
+
+    // ---------------- ip history / account limit ----------------
+
+    /** Remembers that this account was used from this IP (called after a successful login or registration). */
+    public CompletableFuture<Void> recordIp(UUID uuid, String ip, long now) {
+        return supplyAsync(conn -> {
+            try (PreparedStatement up = conn.prepareStatement(
+                    "UPDATE ip_history SET last_seen = ? WHERE uuid = ? AND ip = ?")) {
+                up.setLong(1, now);
+                up.setString(2, uuid.toString());
+                up.setString(3, ip);
+                if (up.executeUpdate() > 0) return null;
+            }
+            try (PreparedStatement in = conn.prepareStatement(
+                    "INSERT INTO ip_history (uuid, ip, last_seen) VALUES (?, ?, ?)")) {
+                in.setString(1, uuid.toString());
+                in.setString(2, ip);
+                in.setLong(3, now);
+                in.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    /** Usernames of every other account seen on this IP since {@code since} (epoch millis, 0 = ever). */
+    public CompletableFuture<java.util.List<String>> findOtherAccountsOnIp(String ip, UUID exclude, long since) {
+        return supplyAsync(conn -> {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT DISTINCT p.username FROM players p WHERE p.uuid <> ? AND (" +
+                            "p.uuid IN (SELECT h.uuid FROM ip_history h WHERE h.ip = ? AND h.last_seen >= ?) " +
+                            "OR (p.last_ip = ? AND p.last_login >= ?))")) {
+                ps.setString(1, exclude.toString());
+                ps.setString(2, ip);
+                ps.setLong(3, since);
+                ps.setString(4, ip);
+                ps.setLong(5, since);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) names.add(rs.getString(1));
+                }
+            }
+            return names;
         });
     }
 

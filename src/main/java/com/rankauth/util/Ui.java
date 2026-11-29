@@ -42,8 +42,14 @@ public final class Ui {
     private static final int SHADOW_ARGB = (int) 0xCC141414L;
     private static final Pattern LEGACY_CODES = Pattern.compile("&#[0-9A-Fa-f]{6}|\u00A7.");
     private static final Style SHADOW = buildShadow();
+    private static volatile boolean shadowEnabled = true;
 
     private Ui() {
+    }
+
+    /** config.yml style.text-shadow: when false every component keeps the vanilla shadow. */
+    public static void setShadowEnabled(boolean enabled) {
+        shadowEnabled = enabled;
     }
 
     private static Style buildShadow() {
@@ -123,7 +129,7 @@ public final class Ui {
     }
 
     private static Component shade(Component content) {
-        if (SHADOW.isEmpty()) return content;
+        if (!shadowEnabled || SHADOW.isEmpty()) return content;
         return Component.empty().style(SHADOW).append(content);
     }
 

@@ -6,6 +6,7 @@ import com.rankauth.email.EmailService;
 import com.rankauth.hub.HubIntegration;
 import com.rankauth.model.OpIpRecord;
 import com.rankauth.model.PlayerAccount;
+import com.rankauth.security.AccessGuard;
 import com.rankauth.security.PasswordUtil;
 import com.rankauth.util.AuthTimer;
 import com.rankauth.util.ColorUtil;
@@ -18,7 +19,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
-import org.bukkit.World;
 import org.bukkit.boss.BossBar;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -41,6 +41,7 @@ public final class AuthManager {
     private final SessionManager sessions;
     private final HubIntegration hub;
     private final InventoryVault vault;
+    private final AccessGuard guard;
 
     /** Survive a kick/rejoin (PlayerSession does not): consecutive wrong passwords per account. */
     private final Map<UUID, Integer> failedAttempts = new ConcurrentHashMap<>();
@@ -49,7 +50,7 @@ public final class AuthManager {
 
     public AuthManager(JavaPlugin plugin, ConfigManager config, DatabaseManager db,
                        EmailService email, SessionManager sessions, HubIntegration hub,
-                       InventoryVault vault) {
+                       InventoryVault vault, AccessGuard guard) {
         this.plugin = plugin;
         this.config = config;
         this.db = db;
@@ -57,6 +58,7 @@ public final class AuthManager {
         this.sessions = sessions;
         this.hub = hub;
         this.vault = vault;
+        this.guard = guard;
     }
 
     // ------------------------------------------------------------------ lockout
@@ -128,12 +130,8 @@ public final class AuthManager {
             return;
         }
 
-        Location safeLoc = buildSafeLocation(player);
-        session.safeLocation = safeLoc;
-        if (!player.teleport(safeLoc)) {
-            plugin.getLogger().warning("Auth platform teleport was refused for " + player.getName()
-                    + "; movement is still clamped.");
-        }
+        // The player stays exactly where they joined; movement is clamped to this spot until auth is done.
+        session.safeLocation = player.getLocation().clone();
         startAmbientMusic(player, session);
 
         boolean register = accountOpt.isEmpty();
@@ -141,14 +139,6 @@ public final class AuthManager {
         startTimeout(player, session, register ? config.registrationTimeSeconds() : config.loginTimeSeconds());
         sendAuthChat(player, register);
         startUiLoop(player, session);
-    }
-
-    private Location buildSafeLocation(Player player) {
-        World world = player.getWorld();
-        double safeY = (world.getEnvironment() == World.Environment.NETHER) ? 120 : 320;
-        safeY = Math.min(safeY, world.getMaxHeight() - 5);
-        Location current = player.getLocation();
-        return new Location(world, current.getX(), safeY, current.getZ(), current.getYaw(), current.getPitch());
     }
 
     // ------------------------------------------------------------------ screens
@@ -319,6 +309,21 @@ public final class AuthManager {
     }
 
     private void completeRegistration(Player player, PlayerSession session) {
+        String ip = resolvePlayerIp(player);
+        guard.registrationBlocked(player.getUniqueId(), player.getName(), ip)
+                .whenComplete((blocked, blockErr) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!player.isOnline() || sessions.get(player.getUniqueId()) != session) return;
+                    if (Boolean.TRUE.equals(blocked)) {
+                        session.pendingPasswordHash = null;
+                        session.busy.set(false);
+                        player.kick(guard.limitKickScreen());
+                        return;
+                    }
+                    persistAccount(player, session);
+                }));
+    }
+
+    private void persistAccount(Player player, PlayerSession session) {
         long now = System.currentTimeMillis();
         PlayerAccount account = new PlayerAccount(
                 player.getUniqueId(), player.getName(), session.pendingPasswordHash,
@@ -334,6 +339,7 @@ public final class AuthManager {
                 plugin.getLogger().warning("Failed to finalize registration for " + player.getName());
                 return;
             }
+            db.recordIp(player.getUniqueId(), resolvePlayerIp(player), System.currentTimeMillis());
             finishAuth(player, session, "register-success");
         }));
     }
@@ -449,6 +455,7 @@ public final class AuthManager {
         long expiresAt = System.currentTimeMillis() + (config.sessionDurationSeconds() * 1000L);
         db.updateLastLogin(player.getUniqueId(), System.currentTimeMillis());
         db.updateSession(player.getUniqueId(), resolvePlayerIp(player), expiresAt);
+        db.recordIp(player.getUniqueId(), resolvePlayerIp(player), System.currentTimeMillis());
         finishAuth(player, session, "login-success");
     }
 

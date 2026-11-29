@@ -29,3 +29,6 @@ permissions:
     default: op
   rankauth.reload:
     default: op
+  rankauth.alerts:
+    description: Receives IP-ban, VPN and alt-account alerts in chat.
+    default: op
